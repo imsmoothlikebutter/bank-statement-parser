@@ -185,7 +185,9 @@ export function App() {
         <section aria-label="Transactions">
           <div className="toolbar">
             <p>
-              {rows.length} transactions · In {formatCents(moneyIn)} · Out {formatCents(-moneyOut)}
+              <span>{rows.length} transactions</span> · <span>In {formatCents(moneyIn)}</span> ·{' '}
+              <span>Out {formatCents(-moneyOut)}</span> ·{' '}
+              <strong>Final amount (in − out) {formatCents(moneyIn + moneyOut)}</strong>
             </p>
             <button type="button" onClick={clear}>
               Clear all
