@@ -1,8 +1,12 @@
 import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { Worker } from 'tesseract.js';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { parseStatement } from './parser/parse';
+import { isPicture, mergeOcr } from './parser/merge';
+import { fixOcr } from './parser/ocrFix';
 import { pageWords } from './parser/pdfWords';
+import { layoutReport } from './parser/report';
 import type { Page, ParsedStatement } from './parser/types';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -22,6 +26,8 @@ export interface ReadOptions {
 
 export interface ReadResult extends ParsedStatement {
   usedOcr: boolean;
+  /** Masked description of the layout, for reporting a problem. */
+  report: string;
 }
 
 /** Read a statement entirely in this browser. The file is never uploaded or saved. */
@@ -35,17 +41,26 @@ export async function readStatement(file: File, { password, onProgress }: ReadOp
     wasmUrl: `${vendor}pdfjs/wasm/`,
     iccUrl: `${vendor}pdfjs/iccs/`,
   });
+  const ocr = new Ocr(onProgress);
   try {
     const pdf = await task.promise;
-    const fromText = parseStatement(await textPages(pdf));
-    if (fromText.transactions.length) return { ...fromText, usedOcr: false };
-
-    // No usable text: the statement is a scan, or its text layer is scrambled.
-    const fromOcr = parseStatement(await ocrPages(pdf, onProgress));
+    const text = await textPages(pdf);
+    const best = await readPages(text, (index) => ocr.read(pdf, index));
+    const used = ocr.pages.some(Boolean);
     return {
-      ...fromOcr,
-      usedOcr: true,
-      warnings: ['Read with text recognition (OCR), which can misread characters.', ...fromOcr.warnings],
+      ...best.parsed,
+      usedOcr: used,
+      report: layoutReport(text, Array.from(text, (_, i) => ocr.pages[i] ?? null)),
+      warnings: [
+        ...(used
+          ? [
+              best.pictures
+                ? 'Read with text recognition (OCR), which can misread characters.'
+                : 'Parts of this file are pictures. Those parts were read with text recognition (OCR), which can misread characters.',
+            ]
+          : []),
+        ...best.parsed.warnings,
+      ],
     };
   } catch (error) {
     if (error instanceof pdfjs.PasswordException) {
@@ -53,8 +68,37 @@ export async function readStatement(file: File, { password, onProgress }: ReadOp
     }
     throw error;
   } finally {
+    await ocr.close();
     await task.destroy();
   }
+}
+
+/**
+ * Use the PDF's own text wherever possible, as it is exact, and OCR for whatever is a picture:
+ * whole pages, only the headings, or the entire file.
+ */
+async function readPages(text: Page[], ocr: (index: number) => Promise<Page>) {
+  const pages = [...text];
+  for (const [i, page] of text.entries()) if (isPicture(page)) pages[i] = mergeOcr(page, await ocr(i));
+  const pictures = text.every(isPicture);
+  let parsed = parseStatement(pages);
+
+  // Transactions are text but the headings or statement date are not. Page 1 is usually enough to fix that.
+  const partial = parsed.transactions.length > 0 && !parsed.complete;
+  for (const [i, page] of partial ? text.entries() : []) {
+    if (parsed.complete && parsed.check === 'verified') break;
+    if (isPicture(page)) continue;
+    pages[i] = mergeOcr(page, await ocr(i));
+    const next = parseStatement(pages);
+    if (next.transactions.length >= parsed.transactions.length) parsed = next;
+    else pages[i] = page;
+  }
+  if (parsed.transactions.length) return { parsed, pictures };
+
+  // The text is missing or scrambled, so ignore it completely.
+  const all: Page[] = [];
+  for (const i of text.keys()) all.push(await ocr(i));
+  return { parsed: parseStatement(all), pictures: true };
 }
 
 async function textPages(pdf: PDFDocumentProxy): Promise<Page[]> {
@@ -65,48 +109,61 @@ async function textPages(pdf: PDFDocumentProxy): Promise<Page[]> {
 
 const OCR_SCALE = 300 / 72;
 
-async function ocrPages(pdf: PDFDocumentProxy, onProgress?: (message: string) => void): Promise<Page[]> {
-  const { createWorker, PSM } = await import('tesseract.js');
-  onProgress?.('No readable text found. Starting text recognition…');
-  const worker = await createWorker('eng', 1, {
-    workerPath: `${vendor}tesseract/worker.min.js`,
-    corePath: `${vendor}tesseract`,
-    langPath: `${vendor}tesseract`,
-    workerBlobURL: false,
-    cacheMethod: 'none', // keep browser storage completely empty
-  });
-  const canvas = document.createElement('canvas');
-  try {
+/** Starts the OCR engine only when a page needs it, and reads each page at most once. */
+class Ocr {
+  /** What was recognised, before corrections. */
+  pages: Page[] = [];
+  private worker?: Worker;
+  private canvas = document.createElement('canvas');
+
+  constructor(private onProgress?: (message: string) => void) {}
+
+  async read(pdf: PDFDocumentProxy, index: number): Promise<Page> {
+    this.pages[index] ??= await this.recognise(pdf, index + 1);
+    return fixOcr(this.pages[index]);
+  }
+
+  async close() {
+    this.canvas.width = this.canvas.height = 0;
+    await this.worker?.terminate();
+  }
+
+  private async start(): Promise<Worker> {
+    this.onProgress?.('Some text is a picture. Starting text recognition…');
+    const { createWorker, PSM } = await import('tesseract.js');
+    const worker = await createWorker('eng', 1, {
+      workerPath: `${vendor}tesseract/worker.min.js`,
+      corePath: `${vendor}tesseract`,
+      langPath: `${vendor}tesseract`,
+      workerBlobURL: false,
+      cacheMethod: 'none', // keep browser storage completely empty
+    });
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-    const pages: Page[] = [];
-    for (let n = 1; n <= pdf.numPages; n++) {
-      onProgress?.(`Recognising text on page ${n} of ${pdf.numPages}…`);
-      const page = await pdf.getPage(n);
-      const viewport = page.getViewport({ scale: OCR_SCALE });
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      await page.render({ canvas, viewport }).promise;
-      const { data } = await worker.recognize(canvas, {}, { blocks: true, text: false });
-      pages.push({
-        words: (data.blocks ?? [])
-          .flatMap((block) => block.paragraphs)
-          .flatMap((paragraph) => paragraph.lines)
-          .flatMap((line) =>
-            line.words.map((word) => ({
-              text: word.text,
-              x0: word.bbox.x0 / OCR_SCALE,
-              x1: word.bbox.x1 / OCR_SCALE,
-              // Every word on a recognised line shares its baseline.
-              y: (line.baseline.y0 + line.baseline.y1) / 2 / OCR_SCALE,
-              h: (line.bbox.y1 - line.bbox.y0) / OCR_SCALE,
-              spaceBefore: true,
-            })),
-          ),
-      });
-    }
-    return pages;
-  } finally {
-    canvas.width = canvas.height = 0;
-    await worker.terminate();
+    return worker;
+  }
+
+  private async recognise(pdf: PDFDocumentProxy, number: number): Promise<Page> {
+    this.worker ??= await this.start();
+    this.onProgress?.(`Recognising text on page ${number} of ${pdf.numPages}…`);
+    const page = await pdf.getPage(number);
+    const viewport = page.getViewport({ scale: OCR_SCALE });
+    this.canvas.width = Math.ceil(viewport.width);
+    this.canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvas: this.canvas, viewport }).promise;
+    const { data } = await this.worker.recognize(this.canvas, {}, { blocks: true, text: false });
+    const lines = (data.blocks ?? []).flatMap((block) => block.paragraphs).flatMap((paragraph) => paragraph.lines);
+    return {
+      words: lines.flatMap((line) =>
+        line.words.map((word) => ({
+          text: word.text,
+          x0: word.bbox.x0 / OCR_SCALE,
+          x1: word.bbox.x1 / OCR_SCALE,
+          // Every word on a recognised line shares its baseline.
+          y: (line.baseline.y0 + line.baseline.y1) / 2 / OCR_SCALE,
+          h: (line.bbox.y1 - line.bbox.y0) / OCR_SCALE,
+          spaceBefore: true,
+        })),
+      ),
+    };
   }
 }

@@ -34,5 +34,7 @@ export interface ParsedStatement {
   bank: Bank | null;
   transactions: Transaction[];
   check: CheckResult;
+  /** False if the bank, statement date or table headings were not found, e.g. because they are pictures. */
+  complete: boolean;
   warnings: string[];
 }

@@ -38,6 +38,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .filename { font-weight: 600; overflow-wrap: anywhere; }
 .statements form { display: flex; gap: .5rem; margin-top: .5rem; }
 .statements form input { min-width: 0; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+details { margin-top: .5rem; font-size: .9rem; }
+summary { cursor: pointer; color: var(--muted); }
+textarea { display: block; width: 100%; margin: .5rem 0; padding: .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: inherit; font: .75rem/1.4 ui-monospace, monospace; white-space: pre; }
 .check { font-size: .9rem; }
 .verified { color: var(--good); }
 .unverified { color: var(--warn); }

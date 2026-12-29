@@ -105,3 +105,20 @@ export const maybankAccount: Line[][] = [
     [[110, 'Balance Carried Forward'], [555, '524.75', 'r']],
   ],
 ];
+
+/** October dates matter because OCR reads "01OCT" as "010CT". */
+export const maybankCardOctober: Line[][] = [
+  [
+    [[40, 'Maybank Singapore Limited'], [350, 'www.maybank2u.com.sg']],
+    [[40, 'STATEMENT OF ACCOUNT AS AT 25 OCT 2026']],
+    [],
+    [[40, 'POSTING'], [100, 'TRANSACTION'], [180, 'DESCRIPTION OF TRANSACTION'], [555, 'TRANSACTION AMOUNT', 'r']],
+    [[40, 'DATE'], [100, 'DATE'], [555, '(S$)', 'r']],
+    [[180, 'OUTSTANDING BALANCE BROUGHT FORWARD'], [555, '432.10', 'r']],
+    [[40, '30SEP'], [100, '29SEP'], [180, 'EXAMPLE CAFE SINGAPORE'], [555, '1,201.10', 'r']],
+    [[40, '01OCT'], [100, '01OCT'], [180, 'PAYMENT VIA GIRO'], [555, '432.10CR', 'r']],
+    [[40, '08OCT'], [100, '05OCT'], [180, 'EXAMPLE MART SINGAPORE'], [555, '80.29', 'r']],
+    [[40, '20OCT'], [100, '18OCT'], [180, 'EXAMPLE TRAVEL SINGAPORE'], [555, '159.48', 'r']],
+    [[180, 'TOTAL OUTSTANDING BALANCE'], [555, '1,440.87', 'r']],
+  ],
+];

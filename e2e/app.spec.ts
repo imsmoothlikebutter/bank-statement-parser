@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
-import { makePdf, maybankCard, uobAccount, uobCard } from '../tests/fixtures/statements';
+import { makePdf, maybankCardOctober, uobAccount, uobCard } from '../tests/fixtures/statements';
 
 const pdf = (name: string, bytes: Uint8Array) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
 const upload = (page: Page, ...files: ReturnType<typeof pdf>[]) =>
@@ -100,26 +100,63 @@ test('reports files that are not PDFs', async ({ page }) => {
   await expect(page.getByText('This file could not be read')).toBeVisible();
 });
 
-test('reads a scanned Maybank card statement with OCR', async ({ page, browser }) => {
-  // Draw the statement as a picture so that the PDF has no text at all.
-  const artist = await browser.newPage({ viewport: { width: 595, height: 842 }, deviceScaleFactor: 3 });
+type Lines = (typeof uobCard)[number];
+
+/** Draw statement lines as a picture, so that they contain no text. Matches the positions used by makePdf. */
+async function picture(browser: Browser, lines: Lines, height = 842) {
+  const artist = await browser.newPage({ viewport: { width: 595, height }, deviceScaleFactor: 3 });
   await artist.setContent(
-    `<body style="margin:0;background:#fff"><svg width="595" height="842" font-family="sans-serif" font-size="9">${maybankCard[0]
+    `<body style="margin:0;background:#fff"><svg width="595" height="${height}" font-family="sans-serif" font-size="9">${lines
       .flatMap((line, i) =>
         line.map(([x, text, right]) => `<text x="${x}" y="${52 + i * 14}" ${right ? 'text-anchor="end"' : ''}>${text}</text>`),
       )
       .join('')}</svg>`,
   );
-  const scan = await PDFDocument.create();
-  const image = await scan.embedPng(await artist.screenshot());
-  scan.addPage([595, 842]).drawImage(image, { x: 0, y: 0, width: 595, height: 842 });
+  const image = await artist.screenshot();
   await artist.close();
+  return image;
+}
+
+test('reads a statement whose headings are a picture but whose transactions are text', async ({ page, browser }) => {
+  const lines = maybankCardOctober[0];
+  const mixed = await PDFDocument.load(await makePdf([lines.map((line, i) => (i < 5 ? [] : line))]));
+  const image = await mixed.embedPng(await picture(browser, lines.slice(0, 5), 113));
+  mixed.getPage(0).drawImage(image, { x: 0, y: 842 - 113, width: 595, height: 113 });
+
+  await upload(page, pdf('mixed.pdf', await mixed.save()));
+  await expect(page.getByText('Maybank: 4 transactions')).toBeVisible({ timeout: 80_000 });
+  await expect(page.getByText('Adds up to the statement balances')).toBeVisible();
+  await expect(page.getByText('Parts of this file are pictures')).toBeVisible();
+  await expect(page.getByText('were not recognised')).toHaveCount(0);
+  await expect(page.getByText('is a guess')).toHaveCount(0);
+  await expect(page.getByLabel('Date', { exact: true }).first()).toHaveValue('2026-10-18');
+});
+
+test('reads a statement where only some pages are pictures', async ({ page, browser }) => {
+  const mixed = await PDFDocument.load(await makePdf([uobCard[0]]));
+  const image = await mixed.embedPng(await picture(browser, uobCard[1]));
+  mixed.addPage([595, 842]).drawImage(image, { x: 0, y: 0, width: 595, height: 842 });
+
+  await upload(page, pdf('mixed.pdf', await mixed.save()));
+  await expect(page.getByText('UOB: 3 transactions')).toBeVisible({ timeout: 80_000 });
+  await expect(page.getByText('Adds up to the statement balances')).toBeVisible();
+});
+
+test('reads a scanned Maybank card statement with OCR', async ({ page, browser }) => {
+  const scan = await PDFDocument.create();
+  const image = await scan.embedPng(await picture(browser, maybankCardOctober[0]));
+  scan.addPage([595, 842]).drawImage(image, { x: 0, y: 0, width: 595, height: 842 });
 
   await upload(page, pdf('scan.pdf', await scan.save()));
   await expect(page.getByText('Read with text recognition')).toBeVisible({ timeout: 80_000 });
   await expect(page.getByText('Adds up to the statement balances')).toBeVisible();
-  await expect(page.getByLabel('Description', { exact: true }).last()).toHaveValue('EXAMPLE CAFE SINGAPORE');
-  await expect(page.getByLabel('Amount', { exact: true })).toHaveCount(2);
-  await expect(page.getByLabel('Amount', { exact: true }).last()).toHaveValue('-12.40');
-  await expect(page.getByLabel('Date', { exact: true }).last()).toHaveValue('2025-12-21');
+  const values = (label: string) =>
+    page.getByLabel(label, { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
+  expect(await values('Date')).toEqual(['2026-10-18', '2026-10-05', '2026-10-01', '2026-09-29']);
+  expect(await values('Amount')).toEqual(['-159.48', '-80.29', '432.10', '-1201.10']);
+  expect((await values('Description'))[3]).toBe('EXAMPLE CAFE SINGAPORE');
+
+  await page.getByText('Copy a layout report').click();
+  await expect(page.getByLabel('Layout report')).toHaveValue(/PDF text: page 1 has 0 words[\s\S]*OUTSTANDING/);
+  await expect(page.getByLabel('Layout report')).not.toHaveValue(/CAFE|1,?201/);
 });
