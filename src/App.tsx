@@ -113,8 +113,10 @@ export function App() {
     <main>
       <header>
         <h1>Bank statement to CSV</h1>
-        <p>For UOB and Maybank Singapore bank account and credit card statements.</p>
+        <p>For UOB and Maybank Singapore card statements.</p>
       </header>
+
+      <Supported />
 
       <label
         className={dragging ? 'drop dragging' : 'drop'}
@@ -268,6 +270,34 @@ export function App() {
         </section>
       )}
     </main>
+  );
+}
+
+const BANKS = [
+  { bank: 'UOB', logo: 'uob-logo.svg', card: 'One Credit Card', image: 'uob-one-card.webp' },
+  { bank: 'Maybank', logo: 'maybank-logo.svg', card: 'XL Rewards Card', image: 'maybank-xl-rewards-card.webp' },
+];
+
+/** Images are served with the page, never from the banks' sites, so visits stay private. */
+function Supported() {
+  return (
+    <section className="supported" aria-label="Supported banks and cards">
+      <ul>
+        {BANKS.map(({ bank, logo, card, image }) => (
+          <li key={bank}>
+            <img className="card" src={`./brands/${image}`} alt={`${bank} ${card}`} />
+            <div>
+              <img className="logo" src={`./brands/${logo}`} alt={bank} />
+              <p>{card}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="privacy">
+        This is an independent tool. It is not affiliated with or endorsed by UOB or Maybank. Logos and card images belong
+        to their owners.
+      </p>
+    </section>
   );
 }
 
