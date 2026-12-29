@@ -42,7 +42,9 @@ test('uploads statements, edits a row and downloads the CSV', async ({ page }) =
 
   await page.getByLabel('Amount', { exact: true }).nth(1).fill('0.18');
   await page.getByLabel('Description', { exact: true }).nth(1).fill('=1+1');
+  await expect(page.getByText('In 3250.18 · Out 1079.42 · Final amount (in − out) 2170.76')).toBeVisible();
   await page.locator('tbody button').first().click();
+  await expect(page.getByText('In 3250.18 · Out 1065.80 · Final amount (in − out) 2184.38')).toBeVisible();
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
