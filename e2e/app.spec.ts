@@ -60,11 +60,10 @@ test('uploads statements, edits a row and downloads the CSV', async ({ page }) =
 
 test('shows the supported banks and cards', async ({ page }) => {
   const supported = page.getByRole('region', { name: 'Supported banks and cards' });
-  for (const name of ['UOB', 'UOB One Credit Card', 'Maybank']) {
+  for (const name of ['UOB', 'UOB One Credit Card', 'Maybank', 'Maybank XL Rewards Card']) {
     const image = supported.getByRole('img', { name, exact: true });
     await expect.poll(() => image.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
-  await expect(supported.getByText('XL Rewards Card').last()).toBeVisible();
   await expect(supported.getByText('not affiliated with or endorsed by')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

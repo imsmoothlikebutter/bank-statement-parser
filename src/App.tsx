@@ -275,7 +275,7 @@ export function App() {
 
 const BANKS = [
   { bank: 'UOB', logo: 'uob-logo.svg', card: 'One Credit Card', image: 'uob-one-card.webp' },
-  { bank: 'Maybank', logo: 'maybank-logo.svg', card: 'XL Rewards Card', image: null },
+  { bank: 'Maybank', logo: 'maybank-logo.svg', card: 'XL Rewards Card', image: 'maybank-xl-rewards-card.webp' },
 ];
 
 /** Images are served with the page, never from the banks' sites, so visits stay private. */
@@ -285,13 +285,7 @@ function Supported() {
       <ul>
         {BANKS.map(({ bank, logo, card, image }) => (
           <li key={bank}>
-            {image ? (
-              <img className="card" src={`./brands/${image}`} alt={`${bank} ${card}`} />
-            ) : (
-              <span className="card stand-in" aria-hidden="true">
-                {card}
-              </span>
-            )}
+            <img className="card" src={`./brands/${image}`} alt={`${bank} ${card}`} />
             <div>
               <img className="logo" src={`./brands/${logo}`} alt={bank} />
               <p>{card}</p>
