@@ -1,1 +1,47 @@
 # bank-statement-parser
+
+A web page that turns UOB and Maybank Singapore bank account and credit card statements (PDF) into a CSV with
+`Date, Description, Amount`. Money out is negative.
+
+## Privacy
+
+Statements are read in the visitor's browser. There is no server, and nothing is uploaded, logged or saved: the data
+is held in memory and is gone when the page is closed or refreshed. The page's content security policy only lets it
+contact the site it was loaded from, and all PDF and OCR files are hosted with it. The browser tests check that no
+outside requests are made and that browser storage stays empty.
+
+The only copy that remains is the CSV a visitor chooses to download.
+
+## How it works
+
+1. PDF.js extracts the text and its position. If no transactions can be read from it (a scan, for example),
+   Tesseract runs OCR in the browser.
+2. `src/parser` finds the table by its headings, then reads the dated rows and any description lines below them.
+3. Rows are checked against the balances printed on the statement, and the page says whether they add up.
+
+Card statements use the transaction date, not the posting date.
+
+## Known limits
+
+- The layouts were built from public descriptions and tested only on made-up statements, not real ones. The Maybank
+  Singapore bank account layout is the least certain, as no public description of it was found.
+- OCR can misread characters. The balance check catches wrong amounts, but not wrong dates or descriptions.
+
+## Development
+
+Needs Node 22 or later.
+
+```sh
+npm install
+npm run dev     # local site
+npm test        # parser tests
+npm run e2e     # browser tests against the production build
+```
+
+**Never commit real statements.** Test layouts belong in `tests/fixtures/statements.ts` with invented data. Other PDF
+and CSV files are ignored by git.
+
+## Deployment
+
+Pushing to `main` tests the site and deploys it to GitHub Pages. This needs a one-time setting: **Settings → Pages →
+Source → GitHub Actions**.
