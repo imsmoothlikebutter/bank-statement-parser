@@ -1,6 +1,6 @@
 # bank-statement-parser
 
-A web page that turns UOB and Maybank Singapore bank account and credit card statements (PDF) into a CSV with
+A web page that turns UOB and Maybank Singapore card statements (PDF) into a CSV with
 `Date, Description, Amount`. Money out is negative.
 
 ## Privacy
@@ -24,8 +24,8 @@ Card statements use the transaction date, not the posting date.
 
 ## Known limits
 
-- The layouts were built from public descriptions and tested only on made-up statements, not real ones. The Maybank
-  Singapore bank account layout is the least certain, as no public description of it was found.
+- The layouts were built from public descriptions and tested only on made-up statements, not real ones. Bank
+  account statements can also be read, but are not advertised on the page. The Maybank account layout is unconfirmed.
 - If a statement is misread, **Copy a layout report** under its name gives a description with every digit and name
   masked, which can be shared to fix the parser. It is never sent automatically.
 - OCR can misread characters. The balance check catches wrong amounts, but not wrong dates or descriptions.

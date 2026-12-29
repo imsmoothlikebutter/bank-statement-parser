@@ -64,6 +64,7 @@ test('shows the supported banks and cards', async ({ page }) => {
     const image = supported.getByRole('img', { name, exact: true });
     await expect.poll(() => image.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
+  await expect(page.getByText('bank account')).toHaveCount(0);
   await expect(supported.getByText('not affiliated with or endorsed by')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

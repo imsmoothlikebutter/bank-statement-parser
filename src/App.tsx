@@ -113,7 +113,7 @@ export function App() {
     <main>
       <header>
         <h1>Bank statement to CSV</h1>
-        <p>For UOB and Maybank Singapore bank account and credit card statements.</p>
+        <p>For UOB and Maybank Singapore card statements.</p>
       </header>
 
       <Supported />
@@ -289,7 +289,6 @@ function Supported() {
             <div>
               <img className="logo" src={`./brands/${logo}`} alt={bank} />
               <p>{card}</p>
-              <p className="privacy">and bank account statements</p>
             </div>
           </li>
         ))}

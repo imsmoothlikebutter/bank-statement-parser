@@ -31,7 +31,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .supported .card { flex: none; width: 4rem; height: 6.4rem; border-radius: 5px; object-fit: cover; }
 /* Logos are drawn for white backgrounds, so keep one in dark mode too. */
 .supported .logo { display: block; height: 2rem; margin-bottom: .35rem; padding: .25rem .4rem; border-radius: 4px; background: #fff; object-fit: contain; }
-.supported li .privacy { margin-top: 0; }
 
 .drop { position: relative; display: grid; place-items: center; padding: 2.5rem 1rem; border: 2px dashed var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; }
 .drop:hover, .drop.dragging { border-color: var(--accent); }
