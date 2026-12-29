@@ -3,6 +3,18 @@
 A web page that turns UOB and Maybank Singapore card statements (PDF) into a CSV with
 `Date, Description, Amount`. Money out is negative.
 
+**Use it here: https://imsmoothlikebutter.github.io/bank-statement-parser/**
+
+## Supported cards
+
+| <img src="public/brands/uob-logo.svg" alt="UOB" height="32"> | <img src="public/brands/maybank-logo.svg" alt="Maybank" height="32"> |
+| :---: | :---: |
+| <img src="public/brands/uob-one-card.webp" alt="UOB One Credit Card" width="130"> | <img src="public/brands/maybank-xl-rewards-card.webp" alt="Maybank XL Rewards Card" width="130"> |
+| One Credit Card | XL Rewards Card |
+
+This is an independent tool. It is not affiliated with or endorsed by UOB or Maybank. Logos and card images belong to
+their owners.
+
 ## Privacy
 
 Statements are read in the visitor's browser. There is no server, and nothing is uploaded, logged or saved: the data
