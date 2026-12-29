@@ -37,11 +37,11 @@ describe('dates', () => {
 describe('csv', () => {
   it('quotes text and neutralises spreadsheet formulas', () => {
     const csv = toCsv([
-      { date: '2026-01-02', description: 'A, "B"', cents: -5 },
-      { date: '2026-01-03', description: '=HYPERLINK("x")', cents: 123456 },
+      { date: '2026-01-02', postingDate: '2026-01-04', description: 'A, "B"', cents: -5 },
+      { date: '2026-01-03', postingDate: null, description: '=HYPERLINK("x")', cents: 123456 },
     ]);
     expect(csv).toBe(
-      'Date,Description,Amount\r\n2026-01-02,"A, ""B""",-0.05\r\n2026-01-03,"\'=HYPERLINK(""x"")",1234.56\r\n',
+      'Transaction Date,Posting Date,Description,Amount\r\n2026-01-02,2026-01-04,"A, ""B""",-0.05\r\n2026-01-03,,"\'=HYPERLINK(""x"")",1234.56\r\n',
     );
   });
 

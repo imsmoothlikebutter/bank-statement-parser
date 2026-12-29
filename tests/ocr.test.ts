@@ -56,8 +56,8 @@ describe('OCR corrections', () => {
     const result = parse(statement);
     expect(result).toMatchObject({ bank: 'Maybank', check: 'verified', warnings: [] });
     expect(result.transactions).toEqual([
-      { date: '2026-10-01', description: 'SECRETSHOP', cents: -104530 },
-      { date: '2026-10-11', description: 'PRIVATEPERSON', cents: -2050 },
+      { date: '2026-10-01', postingDate: '2026-10-01', description: 'SECRETSHOP', cents: -104530 },
+      { date: '2026-10-11', postingDate: '2026-10-12', description: 'PRIVATEPERSON', cents: -2050 },
     ]);
   });
 

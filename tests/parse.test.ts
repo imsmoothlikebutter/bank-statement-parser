@@ -62,6 +62,33 @@ describe('statement layouts', () => {
   });
 });
 
+describe('posting dates', () => {
+  const posting = async (lines: typeof uobCard) => (await parse(lines)).transactions.map((t) => [t.date, t.postingDate]);
+
+  it('keeps both dates on card statements', async () => {
+    expect(await posting(uobCard)).toEqual([
+      ['2025-12-20', '2025-12-20'],
+      ['2025-12-28', '2025-12-30'],
+      ['2026-01-02', '2026-01-03'],
+    ]);
+    expect(await posting(maybankCard)).toEqual([
+      ['2025-12-21', '2025-12-22'],
+      ['2026-01-05', '2026-01-05'],
+    ]);
+  });
+
+  it('follows the headings when the transaction date comes first', async () => {
+    const swapped = uobCard.map((lines) =>
+      lines.map((line) => line.map((cell): typeof cell => (cell[1] === 'Post' ? [40, 'Trans'] : cell[1] === 'Trans' ? [85, 'Post'] : cell))),
+    );
+    expect((await posting(swapped))[1]).toEqual(['2025-12-30', '2025-12-28']);
+  });
+
+  it('has none on account statements', async () => {
+    expect(await posting(uobAccount)).toEqual([['2025-12-02', null], ['2025-12-24', null], ['2025-12-31', null]]);
+  });
+});
+
 describe('balance check', () => {
   const without = (pages: typeof uobCard, text: string) =>
     pages.map((lines) => lines.filter((line) => !line.some((cell) => cell[1].includes(text))));
