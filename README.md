@@ -1,7 +1,7 @@
 # bank-statement-parser
 
 A web page that turns UOB and Maybank Singapore card statements (PDF) into a CSV with
-`Date, Description, Amount`. Money out is negative.
+`Transaction Date, Posting Date, Description, Amount`. Money out is negative.
 
 **Use it here: https://imsmoothlikebutter.github.io/bank-statement-parser/**
 
@@ -32,7 +32,7 @@ The only copy that remains is the CSV a visitor chooses to download.
 2. `src/parser` finds the table by its headings, then reads the dated rows and any description lines below them.
 3. Rows are checked against the balances printed on the statement, and the page says whether they add up.
 
-Card statements use the transaction date, not the posting date.
+Rows are sorted by transaction date. The posting date is blank when a statement prints only one date.
 
 ## Known limits
 

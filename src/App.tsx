@@ -205,9 +205,10 @@ export function App() {
                       title={newestFirst ? 'Newest first. Click for oldest first.' : 'Oldest first. Click for newest first.'}
                       onClick={() => setNewestFirst(!newestFirst)}
                     >
-                      Date <span aria-hidden="true">{newestFirst ? '↓' : '↑'}</span>
+                      Transaction date <span aria-hidden="true">{newestFirst ? '↓' : '↑'}</span>
                     </button>
                   </th>
+                  <th>Posting date</th>
                   <th>Description</th>
                   <th className="amount">Amount (SGD)</th>
                   <th>
@@ -221,7 +222,7 @@ export function App() {
                     <td>
                       <input
                         type="date"
-                        aria-label="Date"
+                        aria-label="Transaction date"
                         key={row.date}
                         defaultValue={row.date}
                         // Saved on leaving the cell, so the row does not move while the date is being typed.
@@ -229,6 +230,15 @@ export function App() {
                           if (e.target.value) edit(row.id, { date: e.target.value });
                           else e.target.value = row.date;
                         }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="date"
+                        aria-label="Posting date"
+                        key={row.postingDate}
+                        defaultValue={row.postingDate ?? ''}
+                        onBlur={(e) => edit(row.id, { postingDate: e.target.value || null })}
                       />
                     </td>
                     <td className="description">
@@ -266,7 +276,8 @@ export function App() {
               </tbody>
             </table>
           </div>
-          <p className="privacy">Money out is negative. Click any cell to correct it before downloading. The CSV uses the order shown here.</p>
+          <p className="privacy">Money out is negative. Posting date is blank if the statement prints only one date. Click
+            any cell to correct it before downloading. The CSV uses the order shown here.</p>
         </section>
       )}
     </main>

@@ -1,8 +1,8 @@
 import type { Transaction } from './types';
 
 export function toCsv(transactions: Transaction[]): string {
-  const rows = transactions.map((t) => [t.date, safeText(t.description), formatCents(t.cents)]);
-  return [['Date', 'Description', 'Amount'], ...rows].map((r) => r.map(quote).join(',')).join('\r\n') + '\r\n';
+  const rows = transactions.map((t) => [t.date, t.postingDate ?? '', safeText(t.description), formatCents(t.cents)]);
+  return [['Transaction Date', 'Posting Date', 'Description', 'Amount'], ...rows].map((r) => r.map(quote).join(',')).join('\r\n') + '\r\n';
 }
 
 export function formatCents(cents: number): string {

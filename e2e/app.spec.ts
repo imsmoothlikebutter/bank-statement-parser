@@ -51,8 +51,8 @@ test('uploads statements, edits a row and downloads the CSV', async ({ page }) =
   expect(download.suggestedFilename()).toBe('transactions.csv');
   const lines = (await readFile(await download.path(), 'utf8')).trimEnd().split('\r\n');
   expect(lines).toHaveLength(6);
-  expect(lines[0]).toBe('\uFEFFDate,Description,Amount');
-  expect(lines[1]).toBe("2025-12-31,'=1+1,0.18");
+  expect(lines[0]).toBe('\uFEFFTransaction Date,Posting Date,Description,Amount');
+  expect(lines[1]).toBe("2025-12-31,,'=1+1,0.18");
 
   await page.reload();
   await expect(page.locator('tbody tr')).toHaveCount(0);
@@ -73,9 +73,9 @@ test('shows the supported banks and cards', async ({ page }) => {
 test('sorts by date, newest first until changed', async ({ page }) => {
   await upload(page, pdf('card.pdf', await makePdf(uobCard)), pdf('account.pdf', await makePdf(uobAccount)));
   await expect(page.locator('tbody tr')).toHaveCount(6);
-  const dates = () => page.getByLabel('Date', { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
+  const dates = () => page.getByLabel('Transaction date', { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
   const ascending = ['2025-12-02', '2025-12-20', '2025-12-24', '2025-12-28', '2025-12-31', '2026-01-02'];
-  const heading = page.getByRole('columnheader', { name: 'Date' });
+  const heading = page.getByRole('columnheader', { name: 'Transaction date' });
 
   await expect(heading).toHaveAttribute('aria-sort', 'descending');
   expect(await dates()).toEqual(ascending.toReversed());
@@ -85,8 +85,8 @@ test('sorts by date, newest first until changed', async ({ page }) => {
   expect(await dates()).toEqual(ascending);
 
   // A corrected date moves its row, and the CSV matches the order on screen.
-  await page.getByLabel('Date', { exact: true }).first().fill('2026-01-05');
-  await page.getByLabel('Date', { exact: true }).first().blur();
+  await page.getByLabel('Transaction date', { exact: true }).first().fill('2026-01-05');
+  await page.getByLabel('Transaction date', { exact: true }).first().blur();
   const expected = [...ascending.slice(1), '2026-01-05'];
   await expect.poll(dates).toEqual(expected);
   const [download] = await Promise.all([
@@ -141,7 +141,7 @@ test('reads a statement whose headings are a picture but whose transactions are 
   await expect(page.getByText('Parts of this file are pictures')).toBeVisible();
   await expect(page.getByText('were not recognised')).toHaveCount(0);
   await expect(page.getByText('is a guess')).toHaveCount(0);
-  await expect(page.getByLabel('Date', { exact: true }).first()).toHaveValue('2026-10-18');
+  await expect(page.getByLabel('Transaction date', { exact: true }).first()).toHaveValue('2026-10-18');
 });
 
 test('reads a statement where only some pages are pictures', async ({ page, browser }) => {
@@ -164,7 +164,8 @@ test('reads a scanned Maybank card statement with OCR', async ({ page, browser }
   await expect(page.getByText('Adds up to the statement balances')).toBeVisible();
   const values = (label: string) =>
     page.getByLabel(label, { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
-  expect(await values('Date')).toEqual(['2026-10-18', '2026-10-05', '2026-10-01', '2026-09-29']);
+  expect(await values('Transaction date')).toEqual(['2026-10-18', '2026-10-05', '2026-10-01', '2026-09-29']);
+  expect(await values('Posting date')).toEqual(['2026-10-20', '2026-10-08', '2026-10-01', '2026-09-30']);
   expect(await values('Amount')).toEqual(['-159.48', '-80.29', '432.10', '-1201.10']);
   expect((await values('Description'))[3]).toBe('EXAMPLE CAFE SINGAPORE');
 

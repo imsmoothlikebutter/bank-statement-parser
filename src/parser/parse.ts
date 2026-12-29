@@ -22,12 +22,13 @@ interface Table {
   kind: 'account' | 'card';
   descriptionX: number;
   columns: Column[];
-  /** Card statements print both posting and transaction dates; we want the latter. */
+  /** Card statements print both posting and transaction dates, usually posting first. */
   transactionDateFirst: boolean;
 }
 
 interface Row {
   date: DayMonth;
+  postingDate: DayMonth | null;
   description: string[];
   money: Money | null;
   cents: number;
@@ -65,6 +66,7 @@ export function parseStatement(pages: Page[]): ParsedStatement {
     .filter((row) => row.money)
     .map((row) => ({
       date: toIso(row.date, end),
+      postingDate: row.postingDate && toIso(row.postingDate, end),
       description: row.description.join(' ').replace(/\s+/g, ' ').trim(),
       cents: row.cents,
     }));
@@ -170,8 +172,10 @@ class Reader {
     }
 
     if (dates.length) {
-      const date = table.kind === 'card' && !table.transactionDateFirst ? dates[dates.length - 1] : dates[0];
-      const row: Row = { date, description: [label], money: null, cents: 0 };
+      // On account statements a second date is the value date, not a posting date.
+      const both = table.kind === 'card' && dates.length === 2;
+      const [date, postingDate] = !both ? [dates[0], null] : table.transactionDateFirst ? dates : dates.toReversed();
+      const row: Row = { date, postingDate, description: [label], money: null, cents: 0 };
       this.rows.push(row);
       this.dateX = line.words[0].x0;
       this.open = { row, page: line.page, y: line.y };
@@ -196,7 +200,8 @@ class Reader {
 
     if (money && open.row.money) {
       // Some statements print the date only once for several transactions on the same day.
-      const row: Row = { date: open.row.date, description: [label], money: null, cents: 0 };
+      const { date, postingDate } = open.row;
+      const row: Row = { date, postingDate, description: [label], money: null, cents: 0 };
       this.rows.push(row);
       this.complete(row, money, column, balance, table);
       this.open = { row, page: line.page, y: line.y };

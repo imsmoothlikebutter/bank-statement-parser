@@ -16,8 +16,10 @@ export interface Page {
 export type Bank = 'UOB' | 'Maybank';
 
 export interface Transaction {
-  /** ISO date, YYYY-MM-DD */
+  /** Transaction date, YYYY-MM-DD */
   date: string;
+  /** Date the bank recorded it, YYYY-MM-DD. Null if the statement prints only one date. */
+  postingDate: string | null;
   description: string;
   /** Integer cents. Negative is money out, positive is money in. */
   cents: number;
