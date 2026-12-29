@@ -24,10 +24,17 @@ const CHECKS: Record<CheckResult, string> = {
 
 let nextId = 1;
 
+/** Rows on the same day keep their statement order, reversed when newest is first. */
+function sortByDate(rows: Row[], newestFirst: boolean): Row[] {
+  const sorted = rows.toSorted((a, b) => a.date.localeCompare(b.date));
+  return newestFirst ? sorted.reverse() : sorted;
+}
+
 export function App() {
-  // Everything lives in these two variables and disappears when the page closes.
+  // Statement data lives only in these two variables and disappears when the page closes.
   const [statements, setStatements] = useState<Statement[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
+  const [newestFirst, setNewestFirst] = useState(true);
   const [dragging, setDragging] = useState(false);
   // Statements removed while still being read must not add rows afterwards.
   const live = useRef(new Set<number>());
@@ -81,9 +88,11 @@ export function App() {
   const edit = (id: number, change: Partial<Transaction>) =>
     setRows((all) => all.map((r) => (r.id === id ? { ...r, ...change } : r)));
 
+  const sorted = sortByDate(rows, newestFirst);
+
   function download() {
     // The BOM makes Excel read the file as UTF-8.
-    const url = URL.createObjectURL(new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + toCsv(sorted)], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'transactions.csv';
@@ -186,7 +195,16 @@ export function App() {
             <table>
               <thead>
                 <tr>
-                  <th>Date</th>
+                  <th aria-sort={newestFirst ? 'descending' : 'ascending'}>
+                    <button
+                      type="button"
+                      className="sort"
+                      title={newestFirst ? 'Newest first. Click for oldest first.' : 'Oldest first. Click for newest first.'}
+                      onClick={() => setNewestFirst(!newestFirst)}
+                    >
+                      Date <span aria-hidden="true">{newestFirst ? '↓' : '↑'}</span>
+                    </button>
+                  </th>
                   <th>Description</th>
                   <th className="amount">Amount (SGD)</th>
                   <th>
@@ -195,14 +213,19 @@ export function App() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {sorted.map((row) => (
                   <tr key={row.id}>
                     <td>
                       <input
                         type="date"
                         aria-label="Date"
-                        value={row.date}
-                        onChange={(e) => e.target.value && edit(row.id, { date: e.target.value })}
+                        key={row.date}
+                        defaultValue={row.date}
+                        // Saved on leaving the cell, so the row does not move while the date is being typed.
+                        onBlur={(e) => {
+                          if (e.target.value) edit(row.id, { date: e.target.value });
+                          else e.target.value = row.date;
+                        }}
                       />
                     </td>
                     <td className="description">
@@ -240,7 +263,7 @@ export function App() {
               </tbody>
             </table>
           </div>
-          <p className="privacy">Money out is negative. Click any cell to correct it before downloading.</p>
+          <p className="privacy">Money out is negative. Click any cell to correct it before downloading. The CSV uses the order shown here.</p>
         </section>
       )}
     </main>
