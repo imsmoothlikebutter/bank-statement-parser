@@ -54,7 +54,7 @@ test('uploads statements, edits a row and downloads the CSV', async ({ page }) =
   const lines = (await readFile(await download.path(), 'utf8')).trimEnd().split('\r\n');
   expect(lines).toHaveLength(6);
   expect(lines[0]).toBe('\uFEFFTransaction Date,Posting Date,Description,Amount');
-  expect(lines[1]).toBe("2025-12-31,,'=1+1,0.18");
+  expect(lines[1]).toBe("31/12/2025,,'=1+1,0.18");
 
   await page.reload();
   await expect(page.locator('tbody tr')).toHaveCount(0);
@@ -76,7 +76,7 @@ test('sorts by date, newest first until changed', async ({ page }) => {
   await upload(page, pdf('card.pdf', await makePdf(uobCard)), pdf('account.pdf', await makePdf(uobAccount)));
   await expect(page.locator('tbody tr')).toHaveCount(6);
   const dates = () => page.getByLabel('Transaction date', { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
-  const ascending = ['2025-12-02', '2025-12-20', '2025-12-24', '2025-12-28', '2025-12-31', '2026-01-02'];
+  const ascending = ['02/12/2025', '20/12/2025', '24/12/2025', '28/12/2025', '31/12/2025', '02/01/2026'];
   const heading = page.getByRole('columnheader', { name: 'Transaction date' });
 
   await expect(heading).toHaveAttribute('aria-sort', 'descending');
@@ -88,9 +88,9 @@ test('sorts by date, newest first until changed', async ({ page }) => {
   expect(await dates()).toEqual(ascending);
 
   // A corrected date moves its row, and the CSV matches the order on screen.
-  await page.getByLabel('Transaction date', { exact: true }).first().fill('2026-01-05');
+  await page.getByLabel('Transaction date', { exact: true }).first().fill('5/1/2026');
   await page.getByLabel('Transaction date', { exact: true }).first().blur();
-  const expected = [...ascending.slice(1), '2026-01-05'];
+  const expected = [...ascending.slice(1), '05/01/2026'];
   await expect.poll(dates).toEqual(expected);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -98,6 +98,33 @@ test('sorts by date, newest first until changed', async ({ page }) => {
   ]);
   const lines = (await readFile(await download.path(), 'utf8')).trimEnd().split('\r\n');
   expect(lines.slice(1).map((l) => l.slice(0, 10))).toEqual(expected);
+});
+
+test.describe('dates in a US browser', () => {
+  test.use({ locale: 'en-US' });
+
+  test('are still DD/MM/YYYY and can be corrected', async ({ page }) => {
+    await upload(page, pdf('card.pdf', await makePdf(uobCard)));
+    const date = page.getByLabel('Transaction date', { exact: true }).first();
+    const posting = page.getByLabel('Posting date', { exact: true }).first();
+    await expect(date).toHaveValue('02/01/2026');
+    await expect(posting).toHaveValue('03/01/2026');
+
+    // The calendar button updates the cell.
+    await page.getByLabel('Pick posting date').first().fill('2026-01-09');
+    await expect(posting).toHaveValue('09/01/2026');
+
+    // An impossible date is put back. Only the posting date may be empty.
+    await date.fill('31/02/2026');
+    await date.blur();
+    await expect(date).toHaveValue('02/01/2026');
+    await posting.fill('');
+    await posting.blur();
+    await expect(posting).toHaveValue('');
+
+    await page.getByLabel('Pick transaction date').first().click();
+    await expect(page.getByLabel('Pick transaction date').first()).toBeFocused();
+  });
 });
 
 test('opens a password protected PDF', async ({ page }) => {
@@ -144,7 +171,7 @@ test('reads a statement whose headings are a picture but whose transactions are 
   await expect(page.getByText('Parts of this file are pictures')).toBeVisible();
   await expect(page.getByText('were not recognised')).toHaveCount(0);
   await expect(page.getByText('is a guess')).toHaveCount(0);
-  await expect(page.getByLabel('Transaction date', { exact: true }).first()).toHaveValue('2026-10-18');
+  await expect(page.getByLabel('Transaction date', { exact: true }).first()).toHaveValue('18/10/2026');
 });
 
 test('reads a statement where only some pages are pictures', async ({ page, browser }) => {
@@ -167,8 +194,8 @@ test('reads a scanned Maybank card statement with OCR', async ({ page, browser }
   await expect(page.getByText('Adds up to the statement balances')).toBeVisible();
   const values = (label: string) =>
     page.getByLabel(label, { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
-  expect(await values('Transaction date')).toEqual(['2026-10-18', '2026-10-05', '2026-10-01', '2026-09-29']);
-  expect(await values('Posting date')).toEqual(['2026-10-20', '2026-10-08', '2026-10-01', '2026-09-30']);
+  expect(await values('Transaction date')).toEqual(['18/10/2026', '05/10/2026', '01/10/2026', '29/09/2026']);
+  expect(await values('Posting date')).toEqual(['20/10/2026', '08/10/2026', '01/10/2026', '30/09/2026']);
   expect(await values('Amount')).toEqual(['-159.48', '-80.29', '432.10', '-1201.10']);
   expect((await values('Description'))[3]).toBe('EXAMPLE CAFE SINGAPORE');
 

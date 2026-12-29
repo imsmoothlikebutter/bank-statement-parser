@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCents, parseCents, toCsv } from '../src/parser/csv';
+import { formatCents, formatDate, parseCents, parseDate, toCsv } from '../src/parser/csv';
 import { findStatementDate, leadingDate, toIso } from '../src/parser/values';
 
 describe('dates', () => {
@@ -41,8 +41,16 @@ describe('csv', () => {
       { date: '2026-01-03', postingDate: null, description: '=HYPERLINK("x")', cents: 123456 },
     ]);
     expect(csv).toBe(
-      'Transaction Date,Posting Date,Description,Amount\r\n2026-01-02,2026-01-04,"A, ""B""",-0.05\r\n2026-01-03,,"\'=HYPERLINK(""x"")",1234.56\r\n',
+      'Transaction Date,Posting Date,Description,Amount\r\n02/01/2026,04/01/2026,"A, ""B""",-0.05\r\n03/01/2026,,"\'=HYPERLINK(""x"")",1234.56\r\n',
     );
+  });
+
+  it('reads typed dates day first', () => {
+    expect(formatDate('2026-01-05')).toBe('05/01/2026');
+    expect(formatDate(null)).toBe('');
+    expect(parseDate('05/01/2026')).toBe('2026-01-05');
+    expect(parseDate(' 5-1-26 ')).toBe('2026-01-05');
+    for (const wrong of ['31/02/2026', '01/13/2026', '2026-01-05', '5/1', 'x']) expect(parseDate(wrong)).toBeNull();
   });
 
   it('round-trips typed amounts', () => {

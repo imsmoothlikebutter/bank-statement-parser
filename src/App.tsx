@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
-import { formatCents, parseCents, toCsv } from './parser/csv';
+import { formatCents, formatDate, parseCents, parseDate, toCsv } from './parser/csv';
 import type { CheckResult, Transaction } from './parser/types';
 import { PasswordNeeded, readStatement, type ReadResult } from './readStatement';
 
@@ -226,25 +226,20 @@ export function App() {
                 {sorted.map((row) => (
                   <tr key={row.id}>
                     <td>
-                      <input
-                        type="date"
-                        aria-label="Transaction date"
+                      <DateCell
                         key={row.date}
-                        defaultValue={row.date}
-                        // Saved on leaving the cell, so the row does not move while the date is being typed.
-                        onBlur={(e) => {
-                          if (e.target.value) edit(row.id, { date: e.target.value });
-                          else e.target.value = row.date;
-                        }}
+                        label="Transaction date"
+                        value={row.date}
+                        onSave={(date) => date && edit(row.id, { date })}
                       />
                     </td>
                     <td>
-                      <input
-                        type="date"
-                        aria-label="Posting date"
+                      <DateCell
                         key={row.postingDate}
-                        defaultValue={row.postingDate ?? ''}
-                        onBlur={(e) => edit(row.id, { postingDate: e.target.value || null })}
+                        label="Posting date"
+                        value={row.postingDate}
+                        optional
+                        onSave={(postingDate) => edit(row.id, { postingDate })}
                       />
                     </td>
                     <td className="description">
@@ -290,13 +285,70 @@ export function App() {
   );
 }
 
-/** Explains the calendar icon that browsers add to every date cell. */
+interface DateCellProps {
+  label: string;
+  value: string | null;
+  optional?: boolean;
+  onSave: (date: string | null) => void;
+}
+
+/** Browsers show their own date fields in the visitor's local format, so DD/MM/YYYY needs a text field. */
+function DateCell({ label, value, optional, onSave }: DateCellProps) {
+  const [text, setText] = useState(formatDate(value));
+  const picker = useRef<HTMLInputElement>(null);
+
+  // Saved on leaving the cell, so the row does not move while the date is being changed.
+  function save() {
+    const date = parseDate(text);
+    const accepted = date || (optional && !text.trim()) ? date : value;
+    setText(formatDate(accepted));
+    if (accepted !== value) onSave(accepted);
+  }
+
+  return (
+    <div className="date" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && save()}>
+      <input
+        aria-label={label}
+        inputMode="numeric"
+        placeholder={optional ? '' : 'DD/MM/YYYY'}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <span className="picker">
+        <CalendarIcon size={16} />
+        <input
+          ref={picker}
+          type="date"
+          tabIndex={-1}
+          aria-label={`Pick ${label.toLowerCase()}`}
+          value={parseDate(text) ?? ''}
+          onChange={(e) => e.target.value && setText(formatDate(e.target.value))}
+          onClick={() => {
+            try {
+              picker.current?.showPicker();
+            } catch {
+              // Older browsers open the picker by themselves.
+            }
+          }}
+        />
+      </span>
+    </div>
+  );
+}
+
+function CalendarIcon({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">
+      <path d="M2 3.5h12v10.5H2zM2 6h12M5 1.5v3M11 1.5v3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Explains the calendar button in every date cell. */
 function DateHint() {
   return (
     <span className="hint">
-      <svg viewBox="0 0 16 16" width="12" height="12" role="img" aria-label="Calendar icon">
-        <path d="M2 3.5h12v10.5H2zM2 6h12M5 1.5v3M11 1.5v3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      </svg>{' '}
+      <CalendarIcon size={12} />{' '}
       = fix a wrong date
     </span>
   );

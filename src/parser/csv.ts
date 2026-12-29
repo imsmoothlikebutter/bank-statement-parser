@@ -1,8 +1,21 @@
 import type { Transaction } from './types';
 
 export function toCsv(transactions: Transaction[]): string {
-  const rows = transactions.map((t) => [t.date, t.postingDate ?? '', safeText(t.description), formatCents(t.cents)]);
+  const rows = transactions.map((t) => [formatDate(t.date), formatDate(t.postingDate), safeText(t.description), formatCents(t.cents)]);
   return [['Transaction Date', 'Posting Date', 'Description', 'Amount'], ...rows].map((r) => r.map(quote).join(',')).join('\r\n') + '\r\n';
+}
+
+/** 2026-01-05 -> 05/01/2026 */
+export const formatDate = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '');
+
+/** Parse a day-first date that a person types, such as 5/1/2026. Returns null if it is not a real date. */
+export function parseDate(text: string): string | null {
+  const match = text.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/);
+  if (!match) return null;
+  const [day, month] = [match[1].padStart(2, '0'), match[2].padStart(2, '0')];
+  const iso = `${match[3].padStart(4, '20')}-${month}-${day}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
 }
 
 export function formatCents(cents: number): string {
