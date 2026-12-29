@@ -295,7 +295,7 @@ function DateHint() {
       <svg viewBox="0 0 16 16" width="12" height="12" role="img" aria-label="Calendar icon">
         <path d="M2 3.5h12v10.5H2zM2 6h12M5 1.5v3M11 1.5v3" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>{' '}
-      = change date
+      = fix a wrong date
     </span>
   );
 }
