@@ -78,6 +78,7 @@ test('sorts by date, newest first until changed', async ({ page }) => {
   const heading = page.getByRole('columnheader', { name: 'Transaction date' });
 
   await expect(heading).toHaveAttribute('aria-sort', 'descending');
+  await expect(page.getByRole('columnheader').getByText('= change date')).toHaveCount(2);
   expect(await dates()).toEqual(ascending.toReversed());
 
   await heading.getByRole('button').click();
