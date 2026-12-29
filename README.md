@@ -14,8 +14,8 @@ The only copy that remains is the CSV a visitor chooses to download.
 
 ## How it works
 
-1. PDF.js extracts the text and its position. If no transactions can be read from it (a scan, for example),
-   Tesseract runs OCR in the browser.
+1. PDF.js extracts the text and its position. Pages or headings that are pictures are read with
+   Tesseract OCR, also in the browser, and combined with the text.
    `src/parser/ocrFix.ts` corrects common misreadings, such as `010CT` for `01OCT`.
 2. `src/parser` finds the table by its headings, then reads the dated rows and any description lines below them.
 3. Rows are checked against the balances printed on the statement, and the page says whether they add up.

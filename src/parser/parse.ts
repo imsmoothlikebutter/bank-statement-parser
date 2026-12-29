@@ -51,6 +51,7 @@ export function parseStatement(pages: Page[]): ParsedStatement {
   if (!bank) warnings.push('This does not look like a UOB or Maybank statement, so check every row carefully.');
 
   let statementEnd = findStatementDate(text);
+  const hasDate = !!statementEnd;
   if (!statementEnd) {
     const now = new Date();
     statementEnd = { day: now.getDate(), month: now.getMonth() + 1, year: now.getFullYear() };
@@ -78,7 +79,7 @@ export function parseStatement(pages: Page[]): ParsedStatement {
     warnings.push(`Lines that could not be read and were left out: ${unread.slice(0, 5).join('; ')}${more}.`);
   }
 
-  return { bank, transactions, check: reader.check(), warnings };
+  return { bank, transactions, check: reader.check(), complete: !!bank && hasDate && !reader.guessedTable, warnings };
 }
 
 /** Transactions can mention the other bank ("PAYNOW ... MAYBANK"), so prefer the bank's own details. */

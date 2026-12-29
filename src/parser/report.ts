@@ -11,15 +11,15 @@ const SAFE = new RegExp(
  * Describe a statement's layout without its contents, so a person can share it when something is misread.
  * Every digit becomes 9 and every word that is not standard statement wording becomes X.
  */
-export function layoutReport(text: Page[], ocr: Page[] | null): string {
+export function layoutReport(text: Page[], ocr: (Page | null)[]): string {
   const parts = [describe('PDF text', text)];
-  if (ocr) parts.push(describe('OCR', ocr));
+  if (ocr.some(Boolean)) parts.push(describe('OCR', ocr));
   return parts.join('\n\n');
 }
 
-function describe(title: string, pages: Page[]): string {
-  const lines = toLines(pages);
-  const out = [`${title}: ${pages.map((p, i) => `page ${i + 1} has ${p.words.length} words`).join(', ') || 'no pages'}`];
+function describe(title: string, pages: (Page | null)[]): string {
+  const lines = toLines(pages.map((page) => page ?? { words: [] }));
+  const out = [`${title}: ${pages.map((p, i) => p ? `page ${i + 1} has ${p.words.length} words` : `page ${i + 1} not needed`).join(', ') || 'no pages'}`];
   let page = -1;
   let last = '';
   let repeats = 0;
