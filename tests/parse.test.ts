@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseStatement } from '../src/parser/parse';
 import { pageWords } from '../src/parser/pdfWords';
 import type { Page } from '../src/parser/types';
-import { makePdf, maybankAccount, maybankCard, uobAccount, uobCard } from './fixtures/statements';
+import { makePdf, maybankAccount, maybankCard, maybankCardOctober, uobAccount, uobCard } from './fixtures/statements';
 
 async function parse(lines: Parameters<typeof makePdf>[0]) {
   const pdf = await getDocument({ data: await makePdf(lines), verbosity: 0 }).promise;
@@ -43,6 +43,12 @@ describe('statement layouts', () => {
       ['2025-12-21', 'EXAMPLE CAFE SINGAPORE', -1240],
       ['2026-01-05', 'PAYMENT RECEIVED - THANK YOU', 8800],
     ]);
+  });
+
+  it('reads October rows on a Maybank card statement', async () => {
+    const result = await parse(maybankCardOctober);
+    expect(result.check).toBe('verified');
+    expect(result.transactions.map((t) => t.date)).toEqual(['2026-09-29', '2026-10-01', '2026-10-05', '2026-10-18']);
   });
 
   it('reads a Maybank account statement, including rows that share a date and balance', async () => {

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
-import { makePdf, maybankCard, uobAccount, uobCard } from '../tests/fixtures/statements';
+import { makePdf, maybankCardOctober, uobAccount, uobCard } from '../tests/fixtures/statements';
 
 const pdf = (name: string, bytes: Uint8Array) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
 const upload = (page: Page, ...files: ReturnType<typeof pdf>[]) =>
@@ -104,7 +104,7 @@ test('reads a scanned Maybank card statement with OCR', async ({ page, browser }
   // Draw the statement as a picture so that the PDF has no text at all.
   const artist = await browser.newPage({ viewport: { width: 595, height: 842 }, deviceScaleFactor: 3 });
   await artist.setContent(
-    `<body style="margin:0;background:#fff"><svg width="595" height="842" font-family="sans-serif" font-size="9">${maybankCard[0]
+    `<body style="margin:0;background:#fff"><svg width="595" height="842" font-family="sans-serif" font-size="9">${maybankCardOctober[0]
       .flatMap((line, i) =>
         line.map(([x, text, right]) => `<text x="${x}" y="${52 + i * 14}" ${right ? 'text-anchor="end"' : ''}>${text}</text>`),
       )
@@ -118,8 +118,13 @@ test('reads a scanned Maybank card statement with OCR', async ({ page, browser }
   await upload(page, pdf('scan.pdf', await scan.save()));
   await expect(page.getByText('Read with text recognition')).toBeVisible({ timeout: 80_000 });
   await expect(page.getByText('Adds up to the statement balances')).toBeVisible();
-  await expect(page.getByLabel('Description', { exact: true }).last()).toHaveValue('EXAMPLE CAFE SINGAPORE');
-  await expect(page.getByLabel('Amount', { exact: true })).toHaveCount(2);
-  await expect(page.getByLabel('Amount', { exact: true }).last()).toHaveValue('-12.40');
-  await expect(page.getByLabel('Date', { exact: true }).last()).toHaveValue('2025-12-21');
+  const values = (label: string) =>
+    page.getByLabel(label, { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
+  expect(await values('Date')).toEqual(['2026-10-18', '2026-10-05', '2026-10-01', '2026-09-29']);
+  expect(await values('Amount')).toEqual(['-159.48', '-80.29', '432.10', '-1201.10']);
+  expect((await values('Description'))[3]).toBe('EXAMPLE CAFE SINGAPORE');
+
+  await page.getByText('Copy a layout report').click();
+  await expect(page.getByLabel('Layout report')).toHaveValue(/PDF text: page 1 has 0 words[\s\S]*OUTSTANDING/);
+  await expect(page.getByLabel('Layout report')).not.toHaveValue(/CAFE|1,?201/);
 });

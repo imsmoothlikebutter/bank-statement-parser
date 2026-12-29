@@ -2,7 +2,9 @@ import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { parseStatement } from './parser/parse';
+import { fixOcr } from './parser/ocrFix';
 import { pageWords } from './parser/pdfWords';
+import { layoutReport } from './parser/report';
 import type { Page, ParsedStatement } from './parser/types';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -22,6 +24,8 @@ export interface ReadOptions {
 
 export interface ReadResult extends ParsedStatement {
   usedOcr: boolean;
+  /** Masked description of the layout, for reporting a problem. */
+  report: string;
 }
 
 /** Read a statement entirely in this browser. The file is never uploaded or saved. */
@@ -37,14 +41,17 @@ export async function readStatement(file: File, { password, onProgress }: ReadOp
   });
   try {
     const pdf = await task.promise;
-    const fromText = parseStatement(await textPages(pdf));
-    if (fromText.transactions.length) return { ...fromText, usedOcr: false };
+    const text = await textPages(pdf);
+    const fromText = parseStatement(text);
+    if (fromText.transactions.length) return { ...fromText, usedOcr: false, report: layoutReport(text, null) };
 
     // No usable text: the statement is a scan, or its text layer is scrambled.
-    const fromOcr = parseStatement(await ocrPages(pdf, onProgress));
+    const ocr = await ocrPages(pdf, onProgress);
+    const fromOcr = parseStatement(ocr.map(fixOcr));
     return {
       ...fromOcr,
       usedOcr: true,
+      report: layoutReport(text, ocr),
       warnings: ['Read with text recognition (OCR), which can misread characters.', ...fromOcr.warnings],
     };
   } catch (error) {

@@ -68,8 +68,15 @@ export function parseStatement(pages: Page[]): ParsedStatement {
       cents: row.cents,
     }));
 
-  const incomplete = reader.rows.filter((row) => !row.money).length;
-  if (incomplete) warnings.push(`${incomplete} dated line(s) had no amount and were left out.`);
+  if (reader.guessedTable) warnings.push('The table headings were not recognised, so the columns are a guess.');
+  const unread = [
+    ...reader.unread,
+    ...reader.rows.filter((row) => !row.money).map((row) => `${row.date.day}/${row.date.month} ${row.description.join(' ')}`),
+  ];
+  if (unread.length) {
+    const more = unread.length > 5 ? ` and ${unread.length - 5} more` : '';
+    warnings.push(`Lines that could not be read and were left out: ${unread.slice(0, 5).join('; ')}${more}.`);
+  }
 
   return { bank, transactions, check: reader.check(), warnings };
 }
@@ -87,8 +94,12 @@ const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 
 
 class Reader {
   rows: Row[] = [];
+  /** Lines that look like transactions but whose date could not be read. */
+  unread: string[] = [];
+  guessedTable = false;
   private table: Table | null = null;
   private inTable = false;
+  private dateX = 0;
   /** The last row, while following lines may still belong to it. */
   private open: { row: Row; page: number; y: number } | null = null;
   private ledger = new Ledger();
@@ -100,6 +111,10 @@ class Reader {
   }
 
   run() {
+    if (!this.lines.some((_, i) => findHeader(this.lines, i))) {
+      this.table = guessTable(this.lines);
+      this.inTable = this.guessedTable = !!this.table;
+    }
     this.lines.forEach((line, i) => {
       const header = findHeader(this.lines, i);
       if (header) {
@@ -157,8 +172,16 @@ class Reader {
       const date = table.kind === 'card' && !table.transactionDateFirst ? dates[dates.length - 1] : dates[0];
       const row: Row = { date, description: [label], money: null, cents: 0 };
       this.rows.push(row);
+      this.dateX = line.words[0].x0;
       this.open = { row, page: line.page, y: line.y };
       if (money) this.complete(row, money, column, balance, table);
+      return;
+    }
+
+    const inDateColumn = Math.abs((line.words[0]?.x0 ?? Infinity) - this.dateX) < line.h;
+    if (money && this.rows.length && inDateColumn && /^\W*\w{0,2}\d/.test(line.text)) {
+      this.unread.push(line.text);
+      this.open = null;
       return;
     }
 
@@ -238,6 +261,27 @@ function nearest(money: Money, columns: Column[]): Column | null {
   // Too far left of the first column means this is part of the description.
   const first = Math.min(...columns.map((c) => c.x0));
   return best && money.x1 >= first - 15 ? best : null;
+}
+
+/** Card rows start with two dates and end with an amount, which is enough to place the columns without headings. */
+function guessTable(lines: Line[]): Table | null {
+  const found: { x: number; money: Money }[] = [];
+  for (const line of lines) {
+    const first = leadingDate(line.text);
+    const second = first && leadingDate(textFrom(line.words, first.words));
+    const money = trailingAmounts(line.words).at(-1);
+    const description = second && line.words[first.words + second.words];
+    if (description && money && description.x0 < money.x0) found.push({ x: description.x0, money });
+  }
+  if (found.length < 2) return null;
+  const middle = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1];
+  const x1 = middle(found.map((f) => f.money.x1));
+  return {
+    kind: 'card',
+    descriptionX: middle(found.map((f) => f.x)),
+    columns: [{ name: 'amount', x0: Math.min(...found.map((f) => f.money.x0)), x1 }],
+    transactionDateFirst: false,
+  };
 }
 
 function findHeader(lines: Line[], i: number): Table | null {

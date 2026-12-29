@@ -49,7 +49,7 @@ export function App() {
       if (!live.current.has(id)) return;
       const found = result.transactions.length;
       if (!found) {
-        update(id, { status: 'failed', message: 'No transactions were found in this file.' });
+        update(id, { status: 'failed', message: 'No transactions were found in this file.', result });
         return;
       }
       update(id, { status: 'done', message: `${found} transaction${found === 1 ? '' : 's'}`, result });
@@ -167,12 +167,13 @@ export function App() {
                   <button type="submit">Open</button>
                 </form>
               )}
-              {s.result && <p className={`check ${s.result.check}`}>{CHECKS[s.result.check]}</p>}
+              {s.result && s.status === 'done' && <p className={`check ${s.result.check}`}>{CHECKS[s.result.check]}</p>}
               {s.result?.warnings.map((w) => (
                 <p key={w} className="check unverified">
                   {w}
                 </p>
               ))}
+              {s.result && (s.result.usedOcr || s.result.check !== 'verified') && <Report text={s.result.report} />}
             </li>
           ))}
         </ul>
@@ -267,5 +268,31 @@ export function App() {
         </section>
       )}
     </main>
+  );
+}
+
+/** Lets a person describe a misread statement without sharing it. Nothing is sent from here. */
+function Report({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <details>
+      <summary>Something wrong? Copy a layout report</summary>
+      <p className="privacy">
+        This shows only where things are on the page. Digits are replaced with 9, and names and descriptions with X. Check
+        it before sharing it. It is not sent anywhere.
+      </p>
+      <textarea readOnly value={text} rows={8} aria-label="Layout report" onFocus={(e) => e.target.select()} />
+      <button
+        type="button"
+        onClick={() => {
+          navigator.clipboard.writeText(text).then(
+            () => setCopied(true),
+            () => setCopied(false),
+          );
+        }}
+      >
+        {copied ? 'Copied' : 'Copy report'}
+      </button>
+    </details>
   );
 }
