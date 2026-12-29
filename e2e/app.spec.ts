@@ -40,8 +40,8 @@ test('uploads statements, edits a row and downloads the CSV', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  await page.getByLabel('Amount', { exact: true }).last().fill('0.18');
-  await page.getByLabel('Description', { exact: true }).last().fill('=1+1');
+  await page.getByLabel('Amount', { exact: true }).nth(1).fill('0.18');
+  await page.getByLabel('Description', { exact: true }).nth(1).fill('=1+1');
   await page.locator('tbody button').first().click();
 
   const [download] = await Promise.all([
@@ -52,10 +52,37 @@ test('uploads statements, edits a row and downloads the CSV', async ({ page }) =
   const lines = (await readFile(await download.path(), 'utf8')).trimEnd().split('\r\n');
   expect(lines).toHaveLength(6);
   expect(lines[0]).toBe('\uFEFFDate,Description,Amount');
-  expect(lines[5]).toBe("2025-12-31,'=1+1,0.18");
+  expect(lines[1]).toBe("2025-12-31,'=1+1,0.18");
 
   await page.reload();
   await expect(page.locator('tbody tr')).toHaveCount(0);
+});
+
+test('sorts by date, newest first until changed', async ({ page }) => {
+  await upload(page, pdf('card.pdf', await makePdf(uobCard)), pdf('account.pdf', await makePdf(uobAccount)));
+  await expect(page.locator('tbody tr')).toHaveCount(6);
+  const dates = () => page.getByLabel('Date', { exact: true }).evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
+  const ascending = ['2025-12-02', '2025-12-20', '2025-12-24', '2025-12-28', '2025-12-31', '2026-01-02'];
+  const heading = page.getByRole('columnheader', { name: 'Date' });
+
+  await expect(heading).toHaveAttribute('aria-sort', 'descending');
+  expect(await dates()).toEqual(ascending.toReversed());
+
+  await heading.getByRole('button').click();
+  await expect(heading).toHaveAttribute('aria-sort', 'ascending');
+  expect(await dates()).toEqual(ascending);
+
+  // A corrected date moves its row, and the CSV matches the order on screen.
+  await page.getByLabel('Date', { exact: true }).first().fill('2026-01-05');
+  await page.getByLabel('Date', { exact: true }).first().blur();
+  const expected = [...ascending.slice(1), '2026-01-05'];
+  await expect.poll(dates).toEqual(expected);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download CSV' }).click(),
+  ]);
+  const lines = (await readFile(await download.path(), 'utf8')).trimEnd().split('\r\n');
+  expect(lines.slice(1).map((l) => l.slice(0, 10))).toEqual(expected);
 });
 
 test('opens a password protected PDF', async ({ page }) => {
@@ -91,8 +118,8 @@ test('reads a scanned Maybank card statement with OCR', async ({ page, browser }
   await upload(page, pdf('scan.pdf', await scan.save()));
   await expect(page.getByText('Read with text recognition')).toBeVisible({ timeout: 80_000 });
   await expect(page.getByText('Adds up to the statement balances')).toBeVisible();
-  await expect(page.getByLabel('Description', { exact: true }).first()).toHaveValue('EXAMPLE CAFE SINGAPORE');
+  await expect(page.getByLabel('Description', { exact: true }).last()).toHaveValue('EXAMPLE CAFE SINGAPORE');
   await expect(page.getByLabel('Amount', { exact: true })).toHaveCount(2);
-  await expect(page.getByLabel('Amount', { exact: true }).first()).toHaveValue('-12.40');
-  await expect(page.getByLabel('Date', { exact: true }).first()).toHaveValue('2025-12-21');
+  await expect(page.getByLabel('Amount', { exact: true }).last()).toHaveValue('-12.40');
+  await expect(page.getByLabel('Date', { exact: true }).last()).toHaveValue('2025-12-21');
 });
