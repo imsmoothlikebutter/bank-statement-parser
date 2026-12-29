@@ -1,0 +1,12 @@
+node_modules/
+dist/
+public/vendor/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store
+
+# Never commit real statements. Only the synthetic fixtures are allowed.
+*.pdf
+*.csv
+!tests/fixtures/*.pdf
