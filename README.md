@@ -1,7 +1,8 @@
 # bank-statement-parser
 
 A web page that turns UOB and Maybank Singapore card statements (PDF) into a CSV with
-`Transaction Date, Posting Date, Description, Amount`. Money out is negative.
+`Transaction Date, Posting Date, Description, Amount`. Dates are DD/MM/YYYY and
+money out is negative.
 
 **Use it here: https://imsmoothlikebutter.github.io/bank-statement-parser/**
 
