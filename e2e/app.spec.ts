@@ -37,6 +37,9 @@ test('uploads statements, edits a row and downloads the CSV', async ({ page }) =
   await expect(page.getByText('Adds up to the statement balances')).toHaveCount(2);
   await expect(page.locator('tbody tr')).toHaveCount(6);
 
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
   await page.getByLabel('Amount', { exact: true }).last().fill('0.18');
   await page.getByLabel('Description', { exact: true }).last().fill('=1+1');
   await page.locator('tbody button').first().click();
